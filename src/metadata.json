@@ -1,0 +1,9 @@
+{
+  "uuid": "website-background@lypsoty112.github.io",
+  "name": "Website Background",
+  "description": "Show a live website as your desktop background. Falls back to the normal wallpaper when offline or when the page fails to load.",
+  "shell-version": ["46"],
+  "settings-schema": "org.gnome.shell.extensions.website-background",
+  "url": "https://github.com/lypsoty112/gnome-website-background",
+  "version": 1
+}
