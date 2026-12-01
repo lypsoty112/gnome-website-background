@@ -18,8 +18,11 @@ your normal wallpaper is shown instead.
 - **Periodic reload**: optionally reload the page every N minutes.
 - **Mute audio**: on by default.
 - **Reload now** button in the preferences.
+- **Sign in**: opens the page in a normal window so you can log in. Cookies
+  and site data are stored in `~/.local/share/website-background`, so the
+  background stays logged in.
 
-The page is visual only. Clicks, scrolling and key presses never reach it, so
+The background itself is visual only. Clicks, scrolling and key presses never reach it, so
 the desktop keeps behaving like a desktop.
 
 ## Requirements

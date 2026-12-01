@@ -16,6 +16,7 @@ import System from 'system';
 const APP_ID = 'io.github.lypsoty112.WebsiteBackground.Renderer';
 const SCHEMA_ID = 'org.gnome.shell.extensions.website-background';
 const WINDOW_TITLE = '@website-background-renderer';
+const SIGN_IN_TITLE = 'Website Background: Sign in';
 const LOAD_TIMEOUT_SECONDS = 45;
 
 let GdkX11 = null;
@@ -78,6 +79,10 @@ class Renderer {
         const reload = new Gio.SimpleAction({name: 'reload'});
         reload.connect('activate', () => this._load());
         this._app.add_action(reload);
+
+        const signIn = new Gio.SimpleAction({name: 'sign-in'});
+        signIn.connect('activate', () => this._openSignInWindow());
+        this._app.add_action(signIn);
     }
 
     run() {
@@ -91,7 +96,18 @@ class Renderer {
         // Keep running while the window is hidden.
         this._app.hold();
 
+        // One on-disk session shared by the background page and the sign-in
+        // window, so that a login survives restarts.
+        const dataDir = GLib.build_filenamev([GLib.get_user_data_dir(), 'website-background']);
+        const cacheDir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'website-background']);
+        GLib.mkdir_with_parents(dataDir, 0o700);
+        this._session = WebKit.NetworkSession.new(dataDir, cacheDir);
+        this._session.get_cookie_manager().set_persistent_storage(
+            GLib.build_filenamev([dataDir, 'cookies.sqlite']),
+            WebKit.CookiePersistentStorage.SQLITE);
+
         this._webView = new WebKit.WebView({
+            network_session: this._session,
             can_target: false,
             focusable: false,
         });
@@ -155,6 +171,47 @@ class Renderer {
         this._network.connect('network-changed', () => this._onNetworkChanged());
 
         this._load();
+    }
+
+    // A normal, interactive window on the same session. It is deliberately not
+    // attached to the Gtk.Application, so the shell extension does not mistake
+    // it for the background window.
+    _openSignInWindow() {
+        if (this._signInWindow) {
+            this._signInWindow.present();
+            return;
+        }
+
+        const url = normalizeUrl(this._settings.get_string('url'));
+        if (!url)
+            return;
+
+        const view = new WebKit.WebView({network_session: this._session});
+        // Keep pop-ups (e.g. single sign-on) inside this window.
+        view.connect('create', (_view, action) => {
+            view.load_request(action.get_request());
+            return null;
+        });
+
+        const window = new Gtk.Window({
+            title: SIGN_IN_TITLE,
+            default_width: 1100,
+            default_height: 800,
+            child: view,
+        });
+        view.connect('notify::title', () => {
+            window.title = view.title ? `${SIGN_IN_TITLE} (${view.title})` : SIGN_IN_TITLE;
+        });
+        window.connect('close-request', () => {
+            this._signInWindow = null;
+            // Pick up the new login in the background page.
+            this._load();
+            return false;
+        });
+
+        this._signInWindow = window;
+        view.load_uri(url);
+        window.present();
     }
 
     _getMonitorSize() {

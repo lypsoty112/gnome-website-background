@@ -52,11 +52,25 @@ export default class WebsiteBackgroundPreferences extends ExtensionPreferences {
             tooltip_text: 'Reload',
         });
         reloadButton.add_css_class('flat');
-        reloadButton.connect('clicked', () => this._reloadRenderer());
+        reloadButton.connect('clicked', () => this._activateRenderer('reload'));
         reloadRow.add_suffix(reloadButton);
         reloadRow.activatable_widget = reloadButton;
         settings.bind('active', reloadRow, 'sensitive', Gio.SettingsBindFlags.GET);
         websiteGroup.add(reloadRow);
+
+        const signInRow = new Adw.ActionRow({
+            title: 'Sign in',
+            subtitle: 'Open the page in a normal window to log in. The login is remembered; close the window when you are done',
+        });
+        const signInButton = new Gtk.Button({
+            label: 'Open…',
+            valign: Gtk.Align.CENTER,
+        });
+        signInButton.connect('clicked', () => this._activateRenderer('sign-in'));
+        signInRow.add_suffix(signInButton);
+        signInRow.activatable_widget = signInButton;
+        settings.bind('active', signInRow, 'sensitive', Gio.SettingsBindFlags.GET);
+        websiteGroup.add(signInRow);
 
         // Behaviour ----------------------------------------------------------
         const behaviourGroup = new Adw.PreferencesGroup({title: 'Behaviour'});
@@ -106,13 +120,13 @@ export default class WebsiteBackgroundPreferences extends ExtensionPreferences {
         shortcutGroup.add(this._createShortcutRow(window, settings));
     }
 
-    _reloadRenderer() {
+    _activateRenderer(action) {
         try {
             const actions = Gio.DBusActionGroup.get(
                 Gio.DBus.session, RENDERER_APP_ID, RENDERER_PATH);
-            actions.activate_action('reload', null);
+            actions.activate_action(action, null);
         } catch (e) {
-            console.error(`[website-background] Reload failed: ${e.message}`);
+            console.error(`[website-background] Renderer action failed: ${e.message}`);
         }
     }
 
